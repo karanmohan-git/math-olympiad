@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Quest for Ta</title>
+<style>
+  :root{--bg:#fff7e6;--card:#ffffff;--ink:#2b2d42;--pri:#7b5cff;--pri2:#5a3de0;--ok:#2bb673;--bad:#ff6b6b;--warn:#ffb703;--soft:#efe9ff}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:20px}
+  header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:12px 18px;background:var(--pri);color:#fff}
+  header h1{margin:0;font-size:26px}
+  .stars{font-size:22px}
+  nav button{background:#fff;color:var(--pri2);border:0;border-radius:20px;padding:8px 14px;margin-left:6px;font-size:16px;cursor:pointer}
+  main{max-width:860px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 4px 0 rgba(0,0,0,.08)}
+  .mic{width:130px;height:130px;border-radius:50%;border:0;background:var(--pri);color:#fff;font-size:56px;cursor:pointer;box-shadow:0 8px 0 var(--pri2)}
+  .mic.on{background:var(--bad);box-shadow:0 8px 0 #c94a4a;animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.07)}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  .center{text-align:center}
+  textarea{width:100%;min-height:90px;font:inherit;border:3px solid var(--soft);border-radius:14px;padding:10px}
+  .btn{background:var(--pri);color:#fff;border:0;border-radius:16px;padding:12px 20px;font:inherit;cursor:pointer;box-shadow:0 4px 0 var(--pri2);margin:4px}
+  .btn.alt{background:var(--warn);color:#4a3600;box-shadow:0 4px 0 #c98f00}
+  .btn.ok{background:var(--ok);box-shadow:0 4px 0 #1b8a55}
+  .bubble{background:var(--soft);border-radius:16px;padding:12px 16px;margin:10px 0;line-height:1.5}
+  .bubble.me{background:#e1f7ea;text-align:right}
+  .hint{font-size:15px;color:#666}
+  input[type=text],input[type=password]{width:100%;font:inherit;padding:10px;border:3px solid var(--soft);border-radius:12px;margin:6px 0}
+  table{width:100%;border-collapse:collapse;font-size:16px}
+  td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
+  .hidden{display:none}
+  .pill{display:inline-block;background:var(--soft);border-radius:12px;padding:3px 10px;margin:2px;font-size:14px}
+  .bar{background:#eee;border-radius:10px;height:16px;overflow:hidden}
+  .bar>div{background:var(--ok);height:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>Math Quest for Ta</h1>
+  <div class="stars" id="stars">0 stars</div>
+  <nav>
+    <button onclick="show('play')">Play</button>
+    <button onclick="show('parent')">Parent</button>
+  </nav>
+</header>
+<main>
+
+<section id="play">
+  <div class="card center">
+    <div>Tap the big button and read your question out loud!</div>
+    <p><button class="mic" id="mic" onclick="toggleMic()">&#127908;</button></p>
+    <div class="hint" id="micHint">Or type your question below.</div>
+    <textarea id="q" placeholder="Your question shows up here. You can fix it if I heard something wrong."></textarea>
+    <button class="btn" onclick="startProblem()">Let's solve it together!</button>
+  </div>
+
+  <div class="card hidden" id="coach">
+    <div id="chat"></div>
+    <textarea id="ans" placeholder="Type or say your answer or idea here..."></textarea>
+    <button class="btn alt" onclick="toggleMic('ans')">&#127908; Say it</button>
+    <button class="btn" onclick="sendAnswer()">Send</button>
+    <button class="btn ok" onclick="needHint()">I need a hint</button>
+    <button class="btn alt" onclick="showAnswer()">Show me how (I tried!)</button>
+  </div>
+</section>
+
+<section id="parent" class="hidden">
+  <div class="card" id="lock">
+    <h3>Parent area</h3>
+    <input type="password" id="pin" placeholder="Enter parent PIN">
+    <button class="btn" onclick="unlock()">Open</button>
+    <div class="hint">First time? Whatever PIN you type now becomes your PIN.</div>
+  </div>
+
+  <div id="parentBody" class="hidden">
+    <div class="card">
+      <h3>Settings</h3>
+      <label>Claude API key (type demo to try a practice run)</label>
+      <input type="password" id="apikey" placeholder="sk-ant-...">
+      <label>Model name</label>
+      <input type="text" id="model" placeholder="e.g. claude-sonnet-4-5">
+      <label>Firebase database URL (for phone dashboard)</label>
+      <input type="text" id="fburl" placeholder="https://your-project-default-rtdb.firebaseio.com">
+      <label>Dashboard secret (any long word you choose)</label>
+      <input type="text" id="fbsecret" placeholder="a long random word">
+      <button class="btn" onclick="saveSettings()">Save settings</button>
+      <div class="hint">Settings stay only in this browser on this device.</div>
+    </div>
+
+    <div class="card">
+      <h3>Ta's progress</h3>
+      <div id="summary"></div>
+      <h4>Problem types</h4>
+      <div id="types"></div>
+      <h4>Recent problems</h4>
+      <table id="hist"></table>
+      <button class="btn alt" onclick="syncNow()">Sync to phone dashboard now</button>
+      <div class="hint" id="syncMsg"></div>
+    </div>
+
+    <div class="card">
+      <h3>Your phone link</h3>
+      <div class="hint">After saving the Firebase settings, open this same page on your phone, tap Parent, enter your PIN and the same settings, then tap Load from cloud.</div>
+      <button class="btn ok" onclick="loadCloud()">Load from cloud</button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* ===== STORAGE (safe if the browser blocks it) ===== */
+const K='taMathV1'; let MEM={};
+function load(){ try{ return JSON.parse(localStorage.getItem(K))||{} }catch(e){ return MEM } }
+function save(d){ MEM=d; try{ localStorage.setItem(K,JSON.stringify(d)) }catch(e){} }
+let D=load(); D.history=D.history||[]; D.stars=D.stars||0; D.settings=D.settings||{}; save(D);
+function renderStars(){ document.getElementById('stars').textContent='⭐ '+D.stars+' stars'; }
+renderStars();
+
+function show(id){
+  document.getElementById('play').classList.toggle('hidden',id!=='play');
+  document.getElementById('parent').classList.toggle('hidden',id!=='parent');
+  if(id==='parent') renderParent();
+}
+
+/* ===== SPEECH ===== */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false,target='q';
+function micOff(msg){ listening=false; document.getElementById('mic').classList.remove('on'); const h=document.getElementById('micHint'); h.textContent=msg||'Tap again to talk more.'; h.style.color=msg?'#c0392b':''; h.style.fontWeight=msg?'bold':''; if(msg){ try{ document.getElementById(target).focus(); }catch(e){} } }
+function toggleMic(t){
+  target=t||'q';
+  if(!SR){ micOff('Voice needs Chrome on a computer. Please type your question in the box!'); return; }
+  if(listening){ rec.stop(); return; }
+  try{
+    rec=new SR(); rec.lang='en-US'; rec.interimResults=true; rec.continuous=true;
+    const el=document.getElementById(target); const base=el.value?el.value+' ':'';
+    rec.onresult=e=>{ let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; el.value=base+s; };
+    rec.onend=()=>micOff();
+    rec.onerror=ev=>micOff(ev&&ev.error==='not-allowed'?'The microphone is blocked here. Please type instead!':'I could not hear you. Try again or type.');
+    rec.start(); listening=true;
+    document.getElementById('mic').classList.add('on');
+    document.getElementById('micHint').textContent='I am listening... tap again when you are done.';
+  }catch(e){ micOff('Voice did not start. Please type instead!'); }
+}
+function speak(text){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.rate=0.95; speechSynthesis.speak(u); }catch(e){} }
+
+/* ===== CLAUDE ===== */
+const SYSTEM=`You are a kind, playful math coach for Ta, a 10 year old in grade 4 who is practicing for the Math Olympiad.
+Rules:
+1. Use very simple English and short sentences. Be warm and fun. A little emoji is fine.
+2. NEVER give the final answer in your first reply. First, in 2 or 3 short sentences, say what kind of problem this is and what the question is really asking.
+3. Then ask ONE small question that helps her take the next step. Wait for her reply.
+4. If she is right, cheer and ask the next small question. If she is wrong, do not say "wrong". Say what is good about her idea and give a smaller clue.
+5. Teach the pattern: name the problem type in kid words, for example "take away story", "sharing equally", "find the pattern", "two groups added together".
+6. Only reveal the full worked solution when the app says SHOW_ANSWER. Then explain step by step in very simple words.
+7. If the question has missing or unclear parts (the voice may have misheard), ask her to check the question.
+8. Keep each reply under 70 words.
+9. At the very end of EVERY reply add one hidden line exactly like this: [[META type="short problem type" status="working|solved|gave_up" hints=N]] where N is how many hints you have given so far. Use status solved only when she reached the right final answer herself.`;
+
+const DEMO=[
+ 'This is an "add, then take away" story! 🐑 Mary and Jack put their lambs together first. Then some lambs run away.\nHow many lambs do Mary and Jack have in all?\n[[META type="add then take away" status="working" hints=0]]',
+ 'Yes! 3 + 5 = 8 lambs. Great job!\nNow 2 lambs ran away. Do we add or take away? What number do we get?\n[[META type="add then take away" status="working" hints=0]]',
+ 'You did it! 8 take away 2 is 6 lambs. 🎉\nPattern to remember: put them together first, then take away the ones that leave.\n[[META type="add then take away" status="solved" hints=0]]'
+];
+async function callClaude(messages){
+  const key=D.settings.apikey, model=D.settings.model||'claude-sonnet-4-5';
+  if(!key) throw new Error('Ask a grown up to add the API key in the Parent area.');
+  if(key==='demo'){
+    const n=messages.filter(m=>m.role==='assistant').length;
+    await new Promise(r=>setTimeout(r,500));
+    return DEMO[Math.min(n,DEMO.length-1)];
+  }
+  const r=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model,max_tokens:600,system:SYSTEM,messages})
+  });
+  if(!r.ok) throw new Error('Claude said: '+(await r.text()));
+  const j=await r.json();
+  return j.content.map(c=>c.text||'').join('');
+}
+
+/* ===== SESSION ===== */
+let S=null;
+function addBubble(text,me){
+  const d=document.createElement('div'); d.className='bubble'+(me?' me':''); d.style.whiteSpace='pre-wrap'; d.textContent=text;
+  const chat=document.getElementById('chat'); chat.appendChild(d); d.scrollIntoView({behavior:'smooth',block:'end'});
+}
+function parseMeta(t){
+  const m=t.match(/\[\[META type="([^"]*)" status="([^"]*)" hints=(\d+)\]\]/);
+  return {clean:t.replace(/\[\[META[^\]]*\]\]/,'').trim(), type:m?m[1]:null, status:m?m[2]:null, hints:m?parseInt(m[3]):null};
+}
+async function turn(userText){
+  S.messages.push({role:'user',content:userText});
+  addBubble('Thinking...',false);
+  const thinking=document.getElementById('chat').lastChild;
+  try{
+    const raw=await callClaude(S.messages); const meta=parseMeta(raw);
+    thinking.textContent=meta.clean;
+    S.messages.push({role:'assistant',content:raw});
+    speak(meta.clean);
+    if(meta.type) S.type=meta.type;
+    if(meta.hints!==null) S.hints=Math.max(S.hints,meta.hints);
+    if(meta.status){ S.status=meta.status; if(meta.status==='solved'||meta.status==='gave_up') finish(); }
+  }catch(e){ thinking.textContent=e.message; S.messages.pop(); }
+}
+function startProblem(){
+  const q=document.getElementById('q').value.trim();
+  if(!q){ document.getElementById('micHint').textContent='Say or type a question first!'; return; }
+  S={q,messages:[],started:Date.now(),hints:0,type:'unknown',status:'working',tries:0,finished:false};
+  document.getElementById('coach').classList.remove('hidden');
+  document.getElementById('chat').innerHTML='';
+  addBubble('Your question: '+q,true);
+  turn('Here is my question: '+q+'\nHelp me learn how to solve it. Do not give the answer yet.');
+}
+function sendAnswer(){
+  const a=document.getElementById('ans').value.trim(); if(!a||!S) return;
+  document.getElementById('ans').value=''; S.tries++; addBubble(a,true); turn(a);
+}
+function needHint(){ if(!S) return; S.hints++; addBubble('I need a hint',true); turn('I need a small hint, but please do not give the full answer.'); }
+function showAnswer(){
+  if(!S) return; S.status='gave_up'; addBubble('Show me how',true);
+  turn('SHOW_ANSWER. I tried. Please show the full steps in very simple words and tell me the pattern to remember.');
+}
+function finish(){
+  if(S.finished) return; S.finished=true;
+  const stars=S.status==='solved'?Math.max(1,3-(S.hints||0)):0;
+  D.stars+=stars; renderStars();
+  D.history.unshift({when:new Date().toISOString(),q:S.q,type:S.type,status:S.status,hints:S.hints||0,tries:S.tries,mins:Math.round((Date.now()-S.started)/6000)/10,stars});
+  D.history=D.history.slice(0,300); save(D);
+  if(stars>0) addBubble('⭐'.repeat(stars)+' You earned '+stars+' star'+(stars>1?'s':'')+'!',false);
+  syncNow(true);
+}
+
+/* ===== PARENT ===== */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function unlock(){
+  const p=document.getElementById('pin').value; if(!p) return;
+  if(!D.pin){ D.pin=p; save(D); }
+  if(p===D.pin){ document.getElementById('lock').classList.add('hidden'); document.getElementById('parentBody').classList.remove('hidden'); renderParent(); }
+  else document.getElementById('pin').value='';
+}
+function saveSettings(){
+  D.settings.apikey=document.getElementById('apikey').value.trim();
+  D.settings.model=document.getElementById('model').value.trim();
+  D.settings.fburl=document.getElementById('fburl').value.trim().replace(/\/$/,'');
+  D.settings.fbsecret=document.getElementById('fbsecret').value.trim();
+  save(D); document.getElementById('syncMsg').textContent='Settings saved.';
+}
+function renderParent(){
+  const s=D.settings;
+  document.getElementById('apikey').value=s.apikey||''; document.getElementById('model').value=s.model||'';
+  document.getElementById('fburl').value=s.fburl||''; document.getElementById('fbsecret').value=s.fbsecret||'';
+  const h=D.history, solved=h.filter(x=>x.status==='solved').length;
+  const avg=h.length?(h.reduce((a,x)=>a+x.hints,0)/h.length).toFixed(1):'0';
+  document.getElementById('summary').innerHTML='<div>Problems tried: <b>'+h.length+'</b> &nbsp; Solved: <b>'+solved+'</b> &nbsp; Avg hints: <b>'+avg+'</b> &nbsp; Stars: <b>'+D.stars+'</b></div>';
+  const by={}; h.forEach(x=>{ const t=x.type||'unknown'; by[t]=by[t]||{n:0,ok:0,hints:0}; by[t].n++; if(x.status==='solved') by[t].ok++; by[t].hints+=x.hints; });
+  document.getElementById('types').innerHTML=Object.keys(by).map(t=>{ const b=by[t], pct=Math.round(100*b.ok/b.n);
+    return '<div><span class="pill">'+esc(t)+'</span> '+b.ok+'/'+b.n+' solved, '+(b.hints/b.n).toFixed(1)+' hints avg<div class="bar"><div style="width:'+pct+'%"></div></div></div>'; }).join('')||'<div class="hint">Nothing yet.</div>';
+  document.getElementById('hist').innerHTML='<tr><th>When</th><th>Type</th><th>Result</th><th>Hints</th><th>Question</th></tr>'+
+    h.slice(0,20).map(x=>'<tr><td>'+esc(new Date(x.when).toLocaleDateString())+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.hints)+'</td><td>'+esc((x.q||'').slice(0,60))+'</td></tr>').join('');
+}
+
+/* ===== CLOUD SYNC (Firebase Realtime DB via REST) ===== */
+function fbPath(){ const s=D.settings; return s.fburl&&s.fbsecret?s.fburl+'/ta/'+encodeURIComponent(s.fbsecret)+'.json':null; }
+async function syncNow(quiet){
+  const p=fbPath(), msg=document.getElementById('syncMsg');
+  if(!p){ if(!quiet) msg.textContent='Add Firebase URL and secret first.'; return; }
+  try{
+    const r=await fetch(p,{method:'PUT',body:JSON.stringify({stars:D.stars,history:D.history,updated:new Date().toISOString()})});
+    msg.textContent=r.ok?'Synced at '+new Date().toLocaleTimeString():'Sync failed: '+r.status;
+  }catch(e){ msg.textContent='Sync failed: '+e.message; }
+}
+async function loadCloud(){
+  const p=fbPath(), msg=document.getElementById('syncMsg');
+  if(!p){ msg.textContent='Add Firebase URL and secret first.'; return; }
+  try{
+    const j=await (await fetch(p)).json();
+    if(j){ D.stars=j.stars||0; D.history=j.history||[]; save(D); renderStars(); renderParent(); msg.textContent='Loaded from cloud.'; }
+    else msg.textContent='Nothing in the cloud yet.';
+  }catch(e){ msg.textContent='Load failed: '+e.message; }
+}
+</script>
+</body>
+</html>
